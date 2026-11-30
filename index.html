@@ -722,16 +722,17 @@ var STATUS_LABEL = {idea:'Thinking about it', applied:'Applied', waitlist:'Waitl
 var GC_CODE = 'showseason';
 /* Letters (FACTORY 7, 11-25; bond-hours pattern): each recipient has their own code fs + 3 random characters (fsk7q) and passes on fsk7q-s (the share button).
    The landing event keeps the personal code (via-fs012 / via-fs012-s); funnel events use the group (.fsmail / .fsshare) so a
-   test stays one row. A browser that came in on fs012 and then opens fs012-s is the recipient checking their own link: no via-fs012-s. */
-var VIA_EV = '';
-function viaGroup(v){ var m = /^fs([a-z0-9]{3})(-s)?$/.exec(v); return m ? (m[2] ? 'fsshare' : 'fsmail') : v; }
-function ownCodes(){ try{ var a = JSON.parse(localStorage.getItem('fss.vias') || '[]'); return Array.isArray(a) ? a.filter(function(x){ return /^fs[a-z0-9]{3}$/.test(x); }) : []; }catch(e){ return []; } }
+   test stays one row. A browser that came in on fs012 and then opens fs012-s is the recipient checking their own link: no via-fs012-s.
+   11-30 bulk letters: afb + 4 digits (afb0012; fsb would share its first letters with four of the 11-25 codes), treated the same; funnel group .afbmail / .afbshare. */
+var VIA_EV = '', OWN_RE = /^(fs[a-z0-9]{3}|afb\d{4})(-s)?$/;
+function viaGroup(v){ var m = OWN_RE.exec(v); return m ? (m[1].slice(0, 3) === 'afb' ? 'afb' : 'fs') + (m[2] ? 'share' : 'mail') : v; }
+function ownCodes(){ try{ var a = JSON.parse(localStorage.getItem('fss.vias') || '[]'); return Array.isArray(a) ? a.filter(function(x){ var m = OWN_RE.exec(x); return m && !m[2]; }) : []; }catch(e){ return []; } }
 var SRC = (function(){ try{
   var q = new URLSearchParams(location.search), v = (q.get('via') || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 20) || (q.get('a') ? 'aff' : '');
   VIA_EV = v;
-  var m = /^fs([a-z0-9]{3})(-s)?$/.exec(v), seen = ownCodes();
+  var m = OWN_RE.exec(v), seen = ownCodes();
   try{ if(m && !m[2] && seen.indexOf(v) < 0){ seen.push(v); localStorage.setItem('fss.vias', JSON.stringify(seen.slice(-20))); } }catch(e){}
-  if(m && m[2] && seen.indexOf('fs' + m[1]) >= 0){ VIA_EV = ''; v = 'fs' + m[1]; }   // own share link: still their own visit
+  if(m && m[2] && seen.indexOf(m[1]) >= 0){ VIA_EV = ''; v = m[1]; }   // own share link: still their own visit
   if(v){ sessionStorage.setItem('fss.src', v); return viaGroup(v); }
   return viaGroup(sessionStorage.getItem('fss.src') || '');
 }catch(e){ return ''; } })();
