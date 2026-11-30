@@ -712,7 +712,7 @@ var PRICE = '$15';
    page, so they can't be cracked offline. build.py writes them to gift_hashes.json for the server (apps/_whop-api/sync_gifts.py).
    giftAsk(h) asks the server once; GIFT keeps the old call sites working. */
 var GIFT_OK = {};
-function giftAsk(h){ return fetch('https://app-bizz-api.whop.site/api/verify', {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({app:APP_KEY, gift:h})}).then(function(r){ return r.json(); }).then(function(j){ GIFT_OK[h] = !!(j && j.ok && j.valid); return GIFT_OK[h]; }, function(){ return false; }); }
+function giftAsk(h){ return fetch('https://app-bizz-api.whop.site/api/verify', {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({app:APP_KEY, gift:h})}).then(function(r){ if(!r.ok) throw new Error('http ' + r.status); return r.json(); }).then(function(j){ if(!j || !j.ok) throw new Error('bad reply'); GIFT_OK[h] = !!j.valid; return GIFT_OK[h]; }); }   // 11-30: a failed check rejects; only the server's own valid:false is "wrong code"
 var GIFT = { indexOf: function(h){ return GIFT_OK[h] ? 0 : -1; }, some: function(){ return true; }, length: 1 };
 var GIFT_LEGACY = [];   // build.py leaves this empty
 var KEY = 'fss.v1', PROKEY = 'fss.pro', FREE_SHOWS = 6;
@@ -777,7 +777,7 @@ function drain(){
   try{ window.goatcounter.count({path: n, title: n, event: true}); }catch(e){}
   setTimeout(function(){ SENDING = false; drain(); }, 700);
 }
-function trackOnce(name){ if(ONCE[name]) return; ONCE[name] = 1; track(name); }
+function trackOnce(name){ if(HUSH || ONCE[name]) return; ONCE[name] = 1; track(name); }
 
 /* ---------- dates ---------- */
 function todayISO(){
@@ -831,11 +831,19 @@ function clean(st){
   st.dropped = total - st.shows.length;
   return st;
 }
+var RAW = rawNow(), UNSAVED = false;   // what this tab last read or wrote; UNSAVED: the browser refused the last save
+function rawNow(){ try{ return localStorage.getItem(KEY); }catch(e){ return null; } }
+function adopt(){
+  var raw = rawNow(), st = null; if(raw === RAW || raw === null || UNSAVED) return;   // nothing new, or cleared elsewhere: keep what is here
+  RAW = raw; try{ st = JSON.parse(raw); }catch(e){}
+  st = clean(st); if(!st) return;
+  S = st; STALE = true;
+}
 var S = clean(lsGet(KEY, null)) || example();
 var PRO = lsGet(PROKEY, {});
 function isPro(){ return !!(PRO && (PRO.email || PRO.gift)); }
 var SAVE_OK = true;
-function save(){ var ok = lsSet(KEY, S); if(ok !== SAVE_OK){ SAVE_OK = ok; $('noSave').classList.toggle('hide', ok); } }
+function save(){ var ok = lsSet(KEY, S); UNSAVED = !ok; RAW = rawNow(); if(ok !== SAVE_OK){ SAVE_OK = ok; $('noSave').classList.toggle('hide', ok); } }
 function mine(){ return S.shows.filter(function(s){ return !s.ex; }); }
 function activeMine(){ return mine().filter(function(s){ return FS.live(s, TODAY); }).length; }
 function find(id){ for(var i = 0; i < S.shows.length; i++) if(S.shows[i].id === id) return S.shows[i]; return null; }
@@ -991,7 +999,9 @@ function renderPro(){
   $('freeN').textContent = FREE_SHOWS;
   [].forEach.call(document.querySelectorAll('.pp,#priceTag'), function(e){ e.textContent = PRICE; });
   var href = CHECKOUT_HOME;
-  try{ var a = new URLSearchParams(location.search).get('a'); if(a && /^[A-Za-z0-9_-]{1,40}$/.test(a)) href = CHECKOUT_PLAN + '?a=' + encodeURIComponent(a); }catch(e){}
+  try{ var a = new URLSearchParams(location.search).get('a') || ''; if(!/^[A-Za-z0-9_-]{1,40}$/.test(a)) a = '';
+    if(a) lsSet('fss.aff', {a: a, t: Date.now()}); else { var s = lsGet('fss.aff', null); if(s && s.a && Date.now() - s.t < 60 * 864e5) a = String(s.a).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40); }   // 11-30: kept 60 days
+    if(a) href = CHECKOUT_PLAN + '?a=' + encodeURIComponent(a); }catch(e){}
   $('btnBuy').href = href;
   $('proBuy').classList.toggle('hide', isPro());
   $('proTools').classList.toggle('hide', !isPro());
@@ -1001,7 +1011,7 @@ function renderPro(){
 function proGate(why){ track('pro-limit'); say(why + ' is part of Pro (' + PRICE + ' once).'); $('proSec').scrollIntoView({behavior:'smooth'}); }
 
 /* ---------- editor ---------- */
-var editing = null;
+var editing = null, OPENED = {};   // OPENED: the form as it was filled when it opened
 var F = {name:'fName', place:'fPlace', start:'fStart', end:'fEnd', setup:'fSetup', status:'fStatus', rank:'fRank', applyBy:'fApply', notify:'fNotify', payBy:'fPay', refundBy:'fRefund', keep:'fKeep', jury:'fJury', booth:'fBooth', deposit:'fDeposit', balanceBy:'fBalance', notes:'fNotes'};
 $('fStatus').innerHTML = FS.STATUSES.map(function(k){ return '<option value="' + k + '">' + STATUS_LABEL[k] + '</option>'; }).join('');
 function openEd(id){
@@ -1010,6 +1020,7 @@ function openEd(id){
   var s = editing || {name:'', place:'', start:'', end:'', setup:'', status:'applied', rank:2, applyBy:'', notify:'', payBy:'', refundBy:'', keep:'', jury:'', booth:'', deposit:'', balanceBy:'', notes:''};
   Object.keys(F).forEach(function(k){ var el = $(F[k]); el.value = s[k] == null || s[k] === 0 ? '' : s[k]; el.classList.remove('filled'); });
   $('fRank').value = String(FS.rankOf(s));
+  Object.keys(F).forEach(function(k){ OPENED[k] = $(F[k]).value; });
   $('pasteIn').value = ''; $('pasteMsg').textContent = ''; $('edErr').textContent = '';
   $('edTitle').textContent = editing ? 'Edit show' : 'Add a show';
   $('edForm').insertBefore(editing ? $('edQuick') : $('edPaste'), editing ? $('edPaste') : $('edQuick'));   // editing: status first; new: paste first
@@ -1038,7 +1049,8 @@ function readPaste(){
 }
 function saveEd(e){
   if(e) e.preventDefault();
-  var v = {}; Object.keys(F).forEach(function(k){ v[k] = $(F[k]).value.trim(); });
+  var v = {}, now = editing && find(editing.id); Object.keys(F).forEach(function(k){ v[k] = $(F[k]).value.trim();
+    if(now && $(F[k]).value === OPENED[k]) v[k] = now[k] == null || now[k] === 0 ? '' : String(now[k]); });   // a box not touched here keeps what another tab may have saved meanwhile
   if(!v.name){ $('edErr').textContent = 'Give the show a name.'; $('fName').focus(); return; }
   if(v.start && v.end && v.end < v.start){ $('edErr').textContent = 'The last show day is before the first.'; $('fEnd').focus(); return; }
   if(v.end && !v.start){ v.start = v.end; v.end = ''; }
@@ -1091,7 +1103,7 @@ function unlock(){
     sha256hex(v.toUpperCase().replace(/[^A-Z0-9]/g, '')).then(function(hx){ return giftAsk(hx).then(function(){ return hx; }); }).then(function(hx){   // letters only + digits: a missing dash or a trailing period still works (r2)
       if(GIFT.indexOf(hx) >= 0){ PRO = {gift: hx.slice(0, 12)}; lsSet(PROKEY, PRO); track('pro-gift'); track('gift-' + hx.slice(0, 8)); msg.textContent = ''; renderAll(); say('Pro unlocked. Enjoy!'); }
       else { track('code-miss'); msg.innerHTML = '<span class="err">That code didn\'t match. Check the letter, or use the email you paid with.</span>'; }
-    });
+    }, function(){ msg.innerHTML = '<span class="err">Couldn\'t check that code right now. It may be fine: wait a few minutes and try again.</span>'; });
     return;
   }
   unlocking = true; msg.textContent = 'Checking…';
@@ -1102,7 +1114,7 @@ function unlock(){
       if(j && j.ok && j.valid){ PRO = {email:v.toLowerCase()}; lsSet(PROKEY, PRO); track('pro-unlocked'); msg.textContent = ''; renderAll(); say('Pro unlocked. Thank you!'); }
       else if(j && j.ok){ track('pro-notfound'); msg.innerHTML = '<span class="err">No purchase found for that email. Use the email you typed at checkout. Just paid? Wait a minute and try again.</span>'; }
       else throw new Error('bad reply');
-    }).catch(function(){ unlocking = false; msg.innerHTML = '<span class="err">Couldn\'t reach the checker. Check your connection and try again.</span>'; });
+    }).catch(function(){ unlocking = false; msg.innerHTML = '<span class="err">Couldn\'t reach the checker right now. Check your connection, or wait a few minutes and try again.</span>'; });
 }
 
 /* ---------- files ---------- */
@@ -1162,7 +1174,29 @@ $('minGap').addEventListener('change', function(){ S.minGap = Math.max(0, Math.m
 $('btnBuy').addEventListener('click', function(){ track('buy-click'); });
 $('btnUnlock').addEventListener('click', unlock);
 $('proKey').addEventListener('keydown', function(e){ if(e.key === 'Enter') unlock(); });
-window.addEventListener('storage', function(e){ if(e.key === KEY){ var st = clean(lsGet(KEY, null)); if(st){ S = st; renderAll(); } } });
+/* 11-30: another tab of this tool may have saved after this one last read. Its data is taken before anything the visitor does here is
+   handled, so an old copy never overwrites it. The screen is redrawn at once, or when the box being typed in is left. */
+var STALE = false, PRESSED = false, HUSH = false;   // HUSH: redrawing the other tab's work is not something done here, so it counts nothing
+function typing(){ var a = document.activeElement; return !!a && (/^(TEXTAREA|SELECT)$/.test(a.tagName) || (a.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|file)$/.test(a.type))); }
+function settle(force){ if(!(STALE || PRO_NEW) || (!force && (PRESSED || typing()))) return; STALE = PRO_NEW = false; HUSH = true; try{ $('btnBuy').style.display = ''; renderAll(); }finally{ HUSH = false; } }
+/* Pro bought, unlocked or cleared in another tab: the buy box follows at once, so nobody pays twice; the rest when no box is being typed in. */
+var PRO_NEW = false;
+function adoptPro(){
+  var was = JSON.stringify(PRO) || '', p = lsGet(PROKEY, null);
+  if(!p || typeof p !== 'object' || (p.email && typeof p.email !== 'string') || (p.gift && typeof p.gift !== 'string')) p = null;
+  if(JSON.stringify(p) === was || !(p || isPro())) return;
+  PRO = p || {}; PRO_NEW = true; seenPro = true;   // moving the page around here is not someone looking at the offer
+  HUSH = true; try{ renderPro(); }finally{ HUSH = false; }
+  var typingHere = document.activeElement === $('proKey');   // the box being typed in stays until it is left; only the buy button goes
+  $('btnBuy').style.display = typingHere && isPro() ? 'none' : ''; if(typingHere) $('proBuy').classList.remove('hide');
+}
+window.addEventListener('storage', function(e){ if(e.key === KEY){ adopt(); settle(); } else if(e.key === PROKEY || e.key === null){ adoptPro(); settle(); } });
+window.addEventListener('pageshow', function(e){ if(e.persisted){ adopt(); if(lsGet(PROKEY, null)) adoptPro(); settle(); } });   // nothing stored may only mean the browser refused to save it
+['input', 'change', 'click'].forEach(function(n){ window.addEventListener(n, adopt, true); });
+window.addEventListener('keydown', adopt, true);
+window.addEventListener('pointerdown', function(){ PRESSED = true; }, true);
+[['click', 0], ['pointerup', 400], ['pointercancel', 400]].forEach(function(x){ window.addEventListener(x[0], function(){ setTimeout(function(){ PRESSED = false; settle(); }, x[1]); }, true); });   // never redraw between press and click
+document.addEventListener('focusout', function(){ setTimeout(settle, 0); });
 
 if(!lsSet('fss.probe', 1)){ SAVE_OK = false; $('noSave').classList.remove('hide'); }
 renderAll();
