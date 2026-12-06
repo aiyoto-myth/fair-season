@@ -755,7 +755,8 @@ function fireVia(){
 function shareLink(){ var own = ownCodes(); return SITE + '?via=' + (own.length ? own[own.length - 1] + '-s' : 'share'); }
 var FUNNEL_EV = {'tool-start':1, 'show-added':1, 'paste-read':1, 'paste-found':1, 'season-used':1, 'call-seen':1, 'status-set':1,
                  'ics-export':1, 'csv-export':1, 'print':1, 'pro-view':1, 'pro-limit':1, 'buy-click':1, 'pro-unlocked':1, 'pro-gift':1, 'share-copy':1};
-var ALL_EVENTS = ['tool-start','show-added','paste-read','paste-found','season-used','call-seen','status-set','ics-export','csv-export','print','pro-view','pro-limit','buy-click','pro-unlocked','pro-gift','pro-notfound','backup','restore','example-cleared','call-ack','keep-picked','share-copy','code-miss'];
+var ALL_EVENTS = ['tool-start','show-added','paste-read','paste-found','season-used','call-seen','status-set','ics-export','csv-export','print','pro-view','pro-limit','buy-click','pro-unlocked','pro-gift','pro-notfound','backup','restore','example-cleared','call-ack','keep-picked','share-copy','code-miss',
+                  'u-start','u-result','u-export','u-wall','u-return','u-size-1','u-size-2','u-size-3-5','u-size-6-10','u-size-11-20','u-size-21-50','u-size-51+'];
 var ONCE = {}, QUEUE = [], SENDING = false, GC_READY = 0, WAITS = 0;
 /* one hit every 700 ms, first one 1.5 s after count.js loads: GoatCounter drops hits above ~4/s per visitor (bizz-handbell 11-24) */
 var SELFTEST = SRC.indexOf('selftest') === 0;
@@ -779,6 +780,37 @@ function drain(){
   setTimeout(function(){ SENDING = false; drain(); }, 700);
 }
 function trackOnce(name){ if(HUSH || ONCE[name]) return; ONCE[name] = 1; track(name); }
+/* ---------- unified funnel (marketing/FUNNEL_STANDARD.md, 12-06): extra u-* events next to the ones above, each once per tab;
+   every one also goes out as "<event>.mail" (this tab came in on a letter code fs### / afb#### or its -s pass-on) or "<event>.web".
+   Own data = the artist's own shows once the example season is gone (an example show edited while the example is still up doesn't count).
+   u-size-<band> counts own shows (what the free line counts); the highest band sent is kept in fss.u.size and every band between it
+   and a new one is sent once. ---------- */
+var U_ONCE = {}, U_SZ = null, U_MAIL = /^(fs|afb)(mail|share)$/.test(SRC);
+var U_BANDS = [[1, '1'], [2, '2'], [3, '3-5'], [6, '6-10'], [11, '11-20'], [21, '21-50'], [51, '51+']];
+function uSend(n){ track(n); if(!SELFTEST) track(n + (U_MAIL ? '.mail' : '.web')); }
+function uOnce(n){ if(HUSH || U_ONCE[n]) return; U_ONCE[n] = 1; uSend(n); }
+function uSize(c){
+  if(SELFTEST || HUSH) return;
+  var k = -1; U_BANDS.forEach(function(b, i){ if(c >= b[0]) k = i; });
+  if(U_SZ === null){ U_SZ = -1; try{ var h = parseInt(localStorage.getItem('fss.u.size'), 10); if(h >= 0 && h < U_BANDS.length) U_SZ = h; }catch(e){} }
+  if(k <= U_SZ) return;
+  for(var i = U_SZ + 1; i <= k; i++) uSend('u-size-' + U_BANDS[i][1]);
+  U_SZ = k; try{ localStorage.setItem('fss.u.size', String(k)); }catch(e){}
+}
+function uToday(){ var d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); }
+/* the day own data was first seen here (fss.u.day); opening the page on a later day with own shows still saved is u-return */
+function uDay(own, atLoad){
+  if(SELFTEST) return;
+  try{
+    var t = parseInt(localStorage.getItem('fss.u.day'), 10);
+    if(!own){ if(atLoad) localStorage.removeItem('fss.u.day'); return; }
+    if(!(t > 0)) localStorage.setItem('fss.u.day', String(uToday()));
+    else if(atLoad && t < uToday()) uOnce('u-return');
+  }catch(e){}
+}
+function uOwnN(){ return S.example ? 0 : mine().length; }
+function uSaved(){ var c = uOwnN(); if(!c) return; uOnce('u-start'); if(c >= 2) uOnce('u-result'); uSize(c); uDay(true, false); }   // a show of their own saved (or a backup loaded)
+function uExport(any){ if(any || uOwnN() > 0) uOnce('u-export'); }   // the example season doesn't count; the share link always does
 
 /* ---------- dates ---------- */
 function todayISO(){
@@ -1009,7 +1041,7 @@ function renderPro(){
   if(isPro()) $('proState').innerHTML = '<p class="ok">Pro is on in this browser' + (PRO.email ? ' (' + esc(PRO.email) + ')' : '') + '.</p>';
   else $('proState').innerHTML = /[?&]bought=1/.test(location.search) ? '<p class="ok">Thanks for buying! Enter the email you paid with to unlock.</p>' : '';
 }
-function proGate(why){ track('pro-limit'); say(why + ' is part of Pro (' + PRICE + ' once).'); $('proSec').scrollIntoView({behavior:'smooth'}); }
+function proGate(why){ track('pro-limit'); uOnce('u-wall'); say(why + ' is part of Pro (' + PRICE + ' once).'); $('proSec').scrollIntoView({behavior:'smooth'}); }
 
 /* ---------- editor ---------- */
 var editing = null, OPENED = {};   // OPENED: the form as it was filled when it opened
@@ -1036,7 +1068,7 @@ function closeEd(){ var dlg = $('ed'); if(dlg.close) try{ dlg.close(); }catch(e)
 function readPaste(){
   var t = $('pasteIn').value;
   if(!t.trim()){ $('pasteMsg').innerHTML = '<span class="err">Paste the show\'s page text first.</span>'; return; }
-  track('paste-read');
+  track('paste-read'); if(!(editing && editing.ex)) uOnce('u-start');   // pasted their own show page
   var r = FS.readPaste(t, TODAY), keys = Object.keys(r.fields);
   Object.keys(F).forEach(function(k){ $(F[k]).classList.remove('filled'); });
   keys.forEach(function(k){ var el = $(F[k]); if(el){ el.value = r.fields[k]; el.classList.add('filled'); } });
@@ -1079,6 +1111,7 @@ function saveEd(e){
   started(); if(isNew || wasEx) track('show-added'); else if(oldStatus !== s.status) track('status-set');
   if(mine().length >= 3) trackOnce('season-used');
   save(); closeEd(); renderAll();
+  if(!wasEx) uSaved();
 }
 function delEd(){
   if(!editing) return;
@@ -1125,15 +1158,15 @@ function download(name, text, type){
   setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
 }
 function stampNow(){ return new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z'); }
-$('btnIcs').addEventListener('click', function(){ if(!isPro()) return proGate('The calendar file'); track('ics-export'); download('show-season.ics', FS.ics(mine().length ? mine() : S.shows, stampNow()), 'text/calendar'); say('Open the file to add the dates. Imported an older one? Delete those events first.'); });
-$('btnCsv').addEventListener('click', function(){ if(!isPro()) return proGate('Spreadsheet export'); track('csv-export'); download('show-season.csv', '﻿' + FS.csv(S.shows), 'text/csv'); });
+$('btnIcs').addEventListener('click', function(){ if(!isPro()) return proGate('The calendar file'); track('ics-export'); uExport(false); download('show-season.ics', FS.ics(mine().length ? mine() : S.shows, stampNow()), 'text/calendar'); say('Open the file to add the dates. Imported an older one? Delete those events first.'); });
+$('btnCsv').addEventListener('click', function(){ if(!isPro()) return proGate('Spreadsheet export'); track('csv-export'); uExport(false); download('show-season.csv', '﻿' + FS.csv(S.shows), 'text/csv'); });
 function copyText(text, okMsg){
   function fallback(){ var ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try{ document.execCommand('copy'); say(okMsg); }catch(e){ say('Copy failed. The link is ' + text); } document.body.removeChild(ta); }
   try{ if(navigator.clipboard && window.isSecureContext){ navigator.clipboard.writeText(text).then(function(){ say(okMsg); }, fallback); } else fallback(); }catch(e){ fallback(); }
 }
-$('btnShare').addEventListener('click', function(){ copyText(shareLink(), 'Link copied. Paste it into a message or email.'); track('share-copy'); });
-$('btnPrint').addEventListener('click', function(){ if(!isPro()) return proGate('Printing'); track('print'); window.print(); });
-$('btnBackup').addEventListener('click', function(){ track('backup'); download('show-season-backup-' + TODAY + '.json', JSON.stringify(S, null, 1), 'application/json'); });
+$('btnShare').addEventListener('click', function(){ copyText(shareLink(), 'Link copied. Paste it into a message or email.'); track('share-copy'); uExport(true); });
+$('btnPrint').addEventListener('click', function(){ if(!isPro()) return proGate('Printing'); track('print'); uExport(false); window.print(); });
+$('btnBackup').addEventListener('click', function(){ track('backup'); uExport(false); download('show-season-backup-' + TODAY + '.json', JSON.stringify(S, null, 1), 'application/json'); });
 $('fileIn').addEventListener('change', function(){
   var f = this.files && this.files[0]; if(!f) return;
   var rd = new FileReader();
@@ -1144,7 +1177,7 @@ $('fileIn').addEventListener('change', function(){
     if(!isPro() && st.shows.filter(function(s){ return !s.ex && FS.active(s); }).length > FREE_SHOWS){ proGate('A backup with more than ' + FREE_SHOWS + ' shows'); return; }
     if(mine().length && !confirm('Replace the ' + mine().length + ' shows here with the ' + st.shows.length + ' in the backup?')) return;
     var dropped = st.dropped; delete st.dropped;
-    S = st; save(); track('restore'); renderAll(); say(dropped ? 'Loaded ' + S.shows.length + ' of ' + (S.shows.length + dropped) + ' shows.' : 'Backup loaded.');
+    S = st; save(); track('restore'); renderAll(); uSaved(); say(dropped ? 'Loaded ' + S.shows.length + ' of ' + (S.shows.length + dropped) + ' shows.' : 'Backup loaded.');
   };
   rd.readAsText(f); this.value = '';
 });
@@ -1208,6 +1241,7 @@ if(GC_CODE){ var gs = document.createElement('script'); gs.async = true; gs.src 
   var via = (q.get('via') || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 20), af = (q.get('a') || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
   if(VIA_EV) fireVia();
   if(af) track('aff-' + af);
+  uDay(uOwnN() > 0, true); if(uOwnN() > 0) uSize(uOwnN());   // u-return, and the band of shows saved before this visit
   if(q.get('bought') === '1' && !isPro()) setTimeout(function(){ $('proSec').scrollIntoView(); $('proKey').focus(); }, 400);
   if(via.indexOf('selftest') === 0 && q.get('fire') === 'all'){   // live check only: every event once (self-tests send only the .selftest* copy)
     ALL_EVENTS.forEach(function(n){ track(n); });
