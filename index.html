@@ -209,7 +209,7 @@ dialog::backdrop{background:rgba(27,25,21,.55)}
 </div>
 
 <section id="proSec">
-  <h2>Show Season Pro · <span id="priceTag">$15</span> once</h2>
+  <h2>Show Season Pro · <span id="priceTag">$5</span> a month</h2>
   <p style="margin:0">The free version tracks <b id="freeN">6</b> active shows at a time. If you're applying to more than that this season, Pro is for you:</p>
   <ul>
     <li>Unlimited shows, this season and next.</li>
@@ -219,9 +219,9 @@ dialog::backdrop{background:rgba(27,25,21,.55)}
   </ul>
   <div id="proState"></div>
   <div id="proBuy">
-    <div class="row"><a class="btn" id="btnBuy" href="#" rel="noopener">Get Pro for <span class="pp">$15</span></a><span>Pay once. No subscription.</span></div>
+    <div class="row"><a class="btn" id="btnBuy" href="#" rel="noopener">Get Pro: first month free</a><span>Then <span class="pp">$5</span> a month. Cancel any time.</span></div>
     <p style="margin:8px 0 12px;font-size:14px">Secure checkout by Whop, a payment company. Card, Apple Pay or PayPal.</p>
-    <label for="proKey"><b>Got a code from a newsletter, podcast or guild? Type it here. Already bought? Enter the email you paid with.</b></label>
+    <label for="proKey"><b>Got a code from a newsletter, podcast or guild? Type it here. Already have Pro? Enter the email you paid with.</b></label>
     <div class="row" style="margin-top:6px"><input type="email" id="proKey" placeholder="you@example.com or gift code" style="flex:1 1 220px"><button class="btn ghost" id="btnUnlock">Unlock Pro</button></div>
     <div id="proMsg" style="margin-top:6px"></div>
   </div>
@@ -706,9 +706,9 @@ var $ = function(id){ return document.getElementById(id); };
 var SITE = 'https://samsbench.com/fair-season/';
 var APP_KEY = 'fair-season';
 var VERIFY_URL = 'https://app-bizz-api.whop.site/api/verify';
-var CHECKOUT_HOME = 'https://whop.com/checkout/ch_8wBpUvjU2r3tCfS/';
-var CHECKOUT_PLAN = 'https://whop.com/checkout/plan_CkGFhUiDdMhXE';
-var PRICE = '$15';
+var CHECKOUT_HOME = 'https://whop.com/checkout/ch_OUepgwuzaOsTzJD/';   // 12-16 user: first month free, then $5/month (config.json; was $15 one-time plan_CkGFhUiDdMhXE / ch_8wBpUvjU2r3tCfS, its buyers stay Pro); returns to SITE?bought=1
+var CHECKOUT_PLAN = 'https://whop.com/checkout/plan_Yql1H7cUlUjAg';   // same monthly plan; used with ?a=<affiliate>
+var PRICE = '$5';
 /* 11-25 (attack fix #6, user approved): gift codes are checked by app-bizz-api; their fingerprints are no longer in this
    page, so they can't be cracked offline. build.py writes them to gift_hashes.json for the server (apps/_whop-api/sync_gifts.py).
    giftAsk(h) asks the server once; GIFT keeps the old call sites working. */
@@ -755,7 +755,7 @@ function fireVia(){
 function shareLink(){ var own = ownCodes(); return SITE + '?via=' + (own.length ? own[own.length - 1] + '-s' : 'share'); }
 var FUNNEL_EV = {'tool-start':1, 'show-added':1, 'paste-read':1, 'paste-found':1, 'season-used':1, 'call-seen':1, 'status-set':1,
                  'ics-export':1, 'csv-export':1, 'print':1, 'pro-view':1, 'pro-limit':1, 'buy-click':1, 'pro-unlocked':1, 'pro-gift':1, 'share-copy':1};
-var ALL_EVENTS = ['tool-start','show-added','paste-read','paste-found','season-used','call-seen','status-set','ics-export','csv-export','print','pro-view','pro-limit','buy-click','pro-unlocked','pro-gift','pro-notfound','backup','restore','example-cleared','call-ack','keep-picked','share-copy','code-miss',
+var ALL_EVENTS = ['tool-start','show-added','paste-read','paste-found','season-used','call-seen','status-set','ics-export','csv-export','print','pro-view','pro-limit','buy-click','pro-unlocked','pro-gift','pro-notfound','pro-lapsed','backup','restore','example-cleared','call-ack','keep-picked','share-copy','code-miss',
                   'u-start','u-result','u-export','u-wall','u-return','u-size-1','u-size-2','u-size-3-5','u-size-6-10','u-size-11-20','u-size-21-50','u-size-51+'];
 var ONCE = {}, QUEUE = [], SENDING = false, GC_READY = 0, WAITS = 0;
 /* one hit every 700 ms, first one 1.5 s after count.js loads: GoatCounter drops hits above ~4/s per visitor (bizz-handbell 11-24) */
@@ -875,6 +875,17 @@ function adopt(){
 var S = clean(lsGet(KEY, null)) || example();
 var PRO = lsGet(PROKEY, {});
 function isPro(){ return !!(PRO && (PRO.email || PRO.gift)); }
+/* 12-16: Pro is now monthly, so an email unlock is re-checked once a week; a cancelled or lapsed plan stops being Pro.
+   A failed check (offline, server down) keeps Pro. Gift codes are not re-checked. (Same as Observing Log 12-15.) */
+function recheckPro(){
+  if(!PRO || !PRO.email || Date.now() - (+PRO.checked || 0) < 7 * 864e5) return;
+  try{ fetch(VERIFY_URL, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({app:APP_KEY, email:PRO.email})})
+    .then(function(r){ return r.ok ? r.json() : null; }).then(function(j){
+      if(!j || !j.ok) return;
+      if(j.valid){ PRO.checked = Date.now(); lsSet(PROKEY, PRO); }
+      else { PRO = {}; try{ localStorage.removeItem(PROKEY); }catch(e){} track('pro-lapsed'); renderAll(); }
+    }).catch(function(){}); }catch(e){}
+}
 var SAVE_OK = true;
 function save(){ var ok = lsSet(KEY, S); UNSAVED = !ok; RAW = rawNow(); if(ok !== SAVE_OK){ SAVE_OK = ok; $('noSave').classList.toggle('hide', ok); } }
 function mine(){ return S.shows.filter(function(s){ return !s.ex; }); }
@@ -1039,9 +1050,9 @@ function renderPro(){
   $('proBuy').classList.toggle('hide', isPro());
   $('proTools').classList.toggle('hide', !isPro());
   if(isPro()) $('proState').innerHTML = '<p class="ok">Pro is on in this browser' + (PRO.email ? ' (' + esc(PRO.email) + ')' : '') + '.</p>';
-  else $('proState').innerHTML = /[?&]bought=1/.test(location.search) ? '<p class="ok">Thanks for buying! Enter the email you paid with to unlock.</p>' : '';
+  else $('proState').innerHTML = /[?&]bought=1/.test(location.search) ? '<p class="ok">Thanks! Enter the email you paid with to unlock.</p>' : '';
 }
-function proGate(why){ track('pro-limit'); uOnce('u-wall'); say(why + ' is part of Pro (' + PRICE + ' once).'); $('proSec').scrollIntoView({behavior:'smooth'}); }
+function proGate(why){ track('pro-limit'); uOnce('u-wall'); say(why + ' is part of Pro (first month free, then ' + PRICE + ' a month).'); $('proSec').scrollIntoView({behavior:'smooth'}); }
 
 /* ---------- editor ---------- */
 var editing = null, OPENED = {};   // OPENED: the form as it was filled when it opened
@@ -1145,7 +1156,7 @@ function unlock(){
     .then(function(r){ if(!r.ok) throw new Error('http ' + r.status); return r.json(); })
     .then(function(j){
       unlocking = false;
-      if(j && j.ok && j.valid){ PRO = {email:v.toLowerCase()}; lsSet(PROKEY, PRO); track('pro-unlocked'); msg.textContent = ''; renderAll(); say('Pro unlocked. Thank you!'); }
+      if(j && j.ok && j.valid){ PRO = {email:v.toLowerCase(), checked:Date.now()}; lsSet(PROKEY, PRO); track('pro-unlocked'); msg.textContent = ''; renderAll(); say('Pro unlocked. Thank you!'); }
       else if(j && j.ok){ track('pro-notfound'); msg.innerHTML = '<span class="err">No purchase found for that email. Use the email you typed at checkout. Just paid? Wait a minute and try again.</span>'; }
       else throw new Error('bad reply');
     }).catch(function(){ unlocking = false; msg.innerHTML = '<span class="err">Couldn\'t reach the checker right now. Check your connection, or wait a few minutes and try again.</span>'; });
@@ -1234,6 +1245,7 @@ document.addEventListener('focusout', function(){ setTimeout(settle, 0); });
 
 if(!lsSet('fss.probe', 1)){ SAVE_OK = false; $('noSave').classList.remove('hide'); }
 renderAll();
+recheckPro();
 try{ var seenPro = false; new IntersectionObserver(function(es){ es.forEach(function(x){ if(x.isIntersecting && !seenPro && !isPro()){ seenPro = true; track('pro-view'); } }); }).observe($('proSec')); }catch(e){}
 if(GC_CODE){ var gs = document.createElement('script'); gs.async = true; gs.src = '//gc.zgo.at/count.js'; gs.setAttribute('data-goatcounter', 'https://' + GC_CODE + '.goatcounter.com/count'); if(SELFTEST) gs.setAttribute('data-goatcounter-settings', '{"no_onload": true}'); document.head.appendChild(gs); }   // self-test: no pageview, so /fair-season visits stay real
 (function(){
