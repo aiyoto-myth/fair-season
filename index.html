@@ -92,8 +92,8 @@ details.more summary{cursor:pointer;font-weight:700;padding:8px 0;min-height:44p
 .mid{padding:10px 12px;min-width:0}
 .mid h3{overflow-wrap:anywhere}
 .mid .pl{font-size:14px}
-.mid .dl{font-size:14px;margin-top:4px}
-.mid .dl span{white-space:nowrap;margin-right:10px}
+.mid .dl{font-size:14px;margin-top:4px;display:flex;flex-wrap:wrap;gap:2px 10px}
+.mid .dl span{white-space:nowrap}
 .right{padding:10px 12px;display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:6px;text-align:right}
 .pill{font:700 13px/1 var(--body);border-radius:999px;padding:6px 10px;white-space:nowrap;border:1.5px solid currentColor}
 .st-idea{color:var(--ink)} .st-applied,.st-waitlist{color:var(--blue);background:var(--bluebg)} .st-in{color:var(--amber);background:var(--amberbg)}
@@ -183,11 +183,12 @@ dialog::backdrop{background:rgba(27,25,21,.55)}
   .gap{flex-direction:row;gap:8px;min-width:0}
   .gap em{font-size:22px}
   .f{grid-template-columns:1fr}
+  .ed-spacer{display:none}
   .money b{font-size:21px}
 }
 @media print{
   body{background:#fff}
-  header.top nav,.example,.side .btn,#proSec,footer,.callbtns,.noprint,.share,#btnAdd,.setting,.season-bar,.export-bar,dialog,#toast{display:none!important}
+  .skip-link,header.top nav,main > h1,main > .lede,.example,.side .btn,#proSec,footer,.callbtns,.noprint,.share,#btnAdd,.setting,.season-bar,.export-bar,dialog,#toast{display:none!important}
   .grid{grid-template-columns:1fr}
   .side{position:static}
   .call.hard{box-shadow:none}
@@ -294,7 +295,7 @@ dialog::backdrop{background:rgba(27,25,21,.55)}
     <div><label for="fStart">First show day</label><input type="date" id="fStart"></div>
     <div><label for="fEnd">Last show day</label><input type="date" id="fEnd"></div>
     <div><label for="fSetup">Set-up / arrival day</label><input type="date" id="fSetup"><div class="hint">Only if it's before the first show day</div></div>
-    <div></div>
+    <div class="ed-spacer" aria-hidden="true"></div>
     <div><label for="fRank">How much you want it</label><select id="fRank"><option value="1">First choice</option><option value="2">Normal</option><option value="3">Backup</option></select></div>
     <div><label for="fApply">Apply by</label><input type="date" id="fApply"></div>
     <div><label for="fNotify">They notify by</label><input type="date" id="fNotify"><div class="hint">Notification date</div></div>
@@ -1173,7 +1174,7 @@ function saveEd(e){
   var bad = ['start','end','setup','applyBy','notify','payBy','refundBy','balanceBy'].filter(function(k){ return v[k] && !FS.valid(v[k]); });
   if(bad.length){ $('edErr').textContent = 'Check the year in that date (2000–2100).'; $(F[bad[0]]).focus(); return; }
   if(editing && !find(editing.id)){ S.shows.push(editing); }             // another tab replaced the list while this was open: keep the edit
-  if(editing && !isPro() && !FS.live(editing, TODAY) && FS.active({status:v.status}) && activeMine() >= FREE_SHOWS){ proGate('More than ' + FREE_SHOWS + ' active shows'); return; }
+  if(editing && !isPro() && !FS.live(editing, TODAY) && FS.live({status:v.status, applyBy:v.applyBy}, TODAY) && activeMine() >= FREE_SHOWS){ proGate('More than ' + FREE_SHOWS + ' active shows'); return; }
   if(editing) editing = find(editing.id);
   var wasEx = editing && editing.ex, isNew = !editing;
   if(isNew && clearExample()) say('Cleared the example season.');
