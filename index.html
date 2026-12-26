@@ -12,6 +12,7 @@
 <meta property="og:image" content="https://samsbench.com/fair-season/og.png">
 <meta property="og:url" content="https://samsbench.com/fair-season/">
 <meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 30'%3E%3Cpath d='M3 12 17 3l14 9z' fill='%23b8361f' stroke='%231b1915' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M5 12v15M29 12v15M3 27h28' stroke='%231b1915' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M5 12q3 4 6 0q3 4 6 0q3 4 6 0q3 4 6 0' fill='none' stroke='%231b1915' stroke-width='2'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&display=swap" rel="stylesheet">
 <style>
@@ -100,8 +101,17 @@ details.more summary{cursor:pointer;font-weight:700;padding:8px 0;min-height:44p
 
 /* side */
 .todo{list-style:none;margin:0;padding:0}
-.todo li{display:grid;grid-template-columns:64px 1fr;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+.todo li{display:grid;grid-template-columns:64px 1fr;gap:8px;padding:8px 4px;border-top:1px solid var(--line);border-radius:6px}
+.todo li[data-edit]{cursor:pointer}
+.todo li[data-edit]:hover{background:var(--paper)}
 .todo li:first-child{border-top:0}
+.season-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:8px 0 10px}
+.filters{display:flex;flex-wrap:wrap;gap:6px}
+.filters button{border:1.5px solid var(--line2);background:var(--card);border-radius:999px;padding:4px 11px;font:700 13px/1.3 var(--body);cursor:pointer;min-height:32px}
+.filters button[aria-pressed=true]{background:var(--ink);color:#fffdf7;border-color:var(--ink)}
+.quota{font:700 13px/1.3 var(--body);padding:4px 10px;border-radius:999px;background:var(--paper);border:1.5px solid var(--line2)}
+.quota.full{background:var(--amberbg);border-color:var(--amber);color:var(--ink)}
+.export-bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;padding-top:12px;border-top:1.5px dashed var(--line2);align-items:center}
 .todo .dt{font:800 15px/1.1 var(--disp)}
 .todo .dt small{display:block;font:600 12px/1.2 var(--body)}
 .todo .late .dt,.todo .late .what{color:var(--red)}
@@ -164,11 +174,12 @@ dialog::backdrop{background:rgba(27,25,21,.55)}
 }
 @media print{
   body{background:#fff}
-  header.top nav,.example,.side .btn,#proSec,footer,.callbtns,.noprint,dialog,#toast{display:none!important}
+  header.top nav,.example,.side .btn,#proSec,footer,.callbtns,.noprint,.share,#btnAdd,.setting,.season-bar,.export-bar,dialog,#toast{display:none!important}
   .grid{grid-template-columns:1fr}
   .side{position:static}
   .call.hard{box-shadow:none}
   .show,.call,.panel{break-inside:avoid}
+  .pill,.cluster .tag,.tk{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 </style>
 </head>
@@ -193,7 +204,9 @@ dialog::backdrop{background:rgba(27,25,21,.55)}
   </section>
   <section id="seasonSec">
     <div class="row" style="justify-content:space-between;margin-bottom:4px"><h2 style="margin:0">Your season</h2><button class="btn small" id="btnAdd">+ Add a show</button></div>
+    <div id="seasonBar" class="season-bar hide"></div>
     <div id="season"></div>
+    <div id="exportBar" class="export-bar hide"></div>
   </section>
 </main>
 <aside class="side">
@@ -219,10 +232,10 @@ dialog::backdrop{background:rgba(27,25,21,.55)}
   </ul>
   <div id="proState"></div>
   <div id="proBuy">
-    <div class="row"><a class="btn" id="btnBuy" href="#" rel="noopener">Get Pro: first month free</a><span>Then <span class="pp">$5</span> a month. Cancel any time.</span></div>
-    <p style="margin:8px 0 12px;font-size:14px">Secure checkout by Whop, a payment company. Card, Apple Pay or PayPal.</p>
+    <div class="row"><a class="btn" id="btnBuy" href="#" target="_blank" rel="noopener noreferrer">Get Pro: first month free</a><span>Then <span class="pp">$5</span> a month. Cancel any time.</span></div>
+    <p style="margin:8px 0 12px;font-size:14px">Secure checkout by Whop, a payment company. Card, Apple Pay or PayPal. 30-day refund guarantee.</p>
     <label for="proKey"><b>Got a code from a newsletter, podcast or guild? Type it here. Already have Pro? Enter the email you paid with.</b></label>
-    <div class="row" style="margin-top:6px"><input type="email" id="proKey" placeholder="you@example.com or gift code" style="flex:1 1 220px"><button class="btn ghost" id="btnUnlock">Unlock Pro</button></div>
+    <div class="row" style="margin-top:6px"><input type="text" id="proKey" autocomplete="email" spellcheck="false" placeholder="you@example.com or gift code" style="flex:1 1 220px"><button class="btn ghost" id="btnUnlock">Unlock Pro</button></div>
     <div id="proMsg" style="margin-top:6px"></div>
   </div>
   <div id="proTools" class="row hide" style="margin-top:4px">
@@ -242,7 +255,7 @@ dialog::backdrop{background:rgba(27,25,21,.55)}
     <div class="row"><button class="btn small ghost" id="btnBackup">Save a backup file</button><label class="btn small ghost" for="fileIn" style="cursor:pointer">Load a backup</label><input type="file" id="fileIn" accept=".json,application/json" class="hide"></div>
     <span>Your shows stay in this browser. Nothing is sent anywhere.</span>
   </div>
-  <p style="margin:14px 0 0">Show Season is a small tool from <a href="https://samsbench.com/">samsbench.com</a>. Dates you paste are read in your browser; check them against the show's page before you pay anything.</p>
+  <p style="margin:14px 0 0">Show Season is a small tool by Sam. All tools at <a href="https://samsbench.com/">samsbench.com</a>. Dates you paste are read in your browser; check them against the show's page before you pay anything.</p>
 <p class="sb-contact" style="margin:10px 0 0;font-size:14px">Questions or refunds: <a href="mailto:sam@samsbench.com">sam@samsbench.com</a> · <a href="https://samsbench.com/privacy/">Privacy</a> · <a href="https://samsbench.com/terms/">Terms</a> · <a href="https://samsbench.com/refund/">Refunds (30 days)</a></p></footer>
 </div>
 
@@ -427,7 +440,7 @@ function money(shows, todayM){
     if(st === 'passed' || st === 'no' || st === 'withdrew') m.wasted += num(s.jury);
     if(st === 'booked'){ var pd = paidSoFar(s, todayM); m.paid += pd; m.due += num(s.booth) - pd; }
     if(st === 'in') m.due += num(s.booth);
-    if(st === 'withdrew') m.lost += dropCost({status:'booked', booth:s.booth, keep:s.keep, refundBy:s.refundBy}, valid(s.left) ? s.left : '9999-12-31');
+    if(st === 'withdrew') m.lost += dropCost({status:'booked', booth:s.booth, deposit:s.deposit, balanceBy:s.balanceBy, keep:s.keep, refundBy:s.refundBy}, valid(s.left) ? s.left : '9999-12-31');
     if(GOTIN[st] || st === 'passed' || st === 'withdrew') { m.accepted++; m.decided++; }
     if(st === 'no') m.decided++;
     if(PENDING[st] || st === 'waitlist') m.pending++;
@@ -1006,27 +1019,65 @@ function showHTML(s){
     (s.place ? '<div class="pl">' + esc(s.place) + '</div>' : '') + (dl.length ? '<div class="dl">' + dl.map(function(t){ return '<span>' + esc(t) + '</span>'; }).join('') + '</div>' : '') + (past ? '<div class="dl">Over</div>' : '') + '</div>' +
     '<div class="right"><span class="pill st-' + s.status + '">' + STATUS_LABEL[s.status] + '</span>' + (fee.length ? '<span class="fee">' + fee.join(' · ') + '</span>' : '') + '</div></div>';
 }
+var FILTER = 'all';
+function filterMatch(s){
+  if(FILTER === 'active') return FS.live(s, TODAY);
+  if(FILTER === 'booked') return s.status === 'booked';
+  if(FILTER === 'waiting') return s.status === 'applied' || s.status === 'waitlist' || s.status === 'in';
+  if(FILTER === 'done') return s.status === 'passed' || s.status === 'no' || s.status === 'withdrew';
+  return true;
+}
 function renderSeason(){
-  if(!S.shows.length){ $('season').innerHTML = '<div class="empty"><p style="margin:0 0 10px">No shows yet. Start with the ones you\'ve already applied to.</p><button class="btn" data-add="1">+ Add a show</button></div>'; return; }
-  var cl = FS.clusters(S.shows), h = '', lastM = '';
-  var tightOf = {};
-  FS.issues(S.shows, {minGap:S.minGap, today:TODAY}).forEach(function(x){ if(x.type === 'close') tightOf[x.b.id] = 'Only ' + days(Math.max(0, x.gap)) + ' after ' + nm(x.a); });
-  cl.forEach(function(group){
-    var m = group[0].start.slice(0, 7);
-    if(m !== lastM){ h += '<div class="month">' + MN[+m.slice(5, 7) - 1] + ' ' + m.slice(0, 4) + '</div>'; lastM = m; }
-    var act = group.filter(function(s){ return FS.live(s, TODAY); }), clash = act.length > 1, tight = '';
-    if(!clash) group.forEach(function(s){ if(tightOf[s.id]) tight = tightOf[s.id]; });
-    h += '<div class="cluster' + (clash ? ' clash' : tight ? ' tight' : '') + '">' + (clash ? '<span class="tag">Same days · ' + act.length + ' shows</span>' : tight ? '<span class="tag">' + tight + '</span>' : '') + group.map(showHTML).join('') + '</div>';
-  });
-  var nod = S.shows.filter(function(s){ return !FS.valid(s.start); });
-  if(nod.length) h += '<div class="month">No dates yet</div>' + nod.map(showHTML).join('');
-  $('season').innerHTML = h;
+  var bar = $('seasonBar'), exp = $('exportBar');
+  if(!S.shows.length){
+    bar.classList.add('hide'); exp.classList.add('hide');
+    $('season').innerHTML = '<div class="empty"><p style="margin:0 0 10px">No shows yet. Start with the ones you\'ve already applied to, or try a realistic example season.</p><div class="row" style="justify-content:center"><button class="btn" data-add="1">+ Add a show</button><button class="btn ghost" type="button" data-sample="1">Load example season</button></div></div>';
+    return;
+  }
+  var actCount = activeMine(), showBar = S.shows.length >= 2 || (!isPro() && !S.example && actCount > 0);
+  bar.classList.toggle('hide', !showBar);
+  if(showBar){
+    var tabs = [['all','All (' + S.shows.length + ')'],['active','Active'],['booked','Booked'],['waiting','Waiting / In'],['done','Done']];
+    var fh = S.shows.length >= 2 ? '<div class="filters" role="group" aria-label="Filter shows">' + tabs.map(function(x){ return '<button type="button" data-filter="' + x[0] + '" aria-pressed="' + (FILTER === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>' : '<div></div>';
+    var qh = (!isPro() && !S.example && actCount > 0) ? '<span class="quota' + (actCount >= FREE_SHOWS ? ' full' : '') + '">' + actCount + ' of ' + FREE_SHOWS + ' free active shows' + (actCount >= FREE_SHOWS ? ' · <a href="#proSec">Upgrade</a>' : '') + '</span>' : '';
+    bar.innerHTML = fh + qh;
+  }
+  var shown = S.shows.filter(filterMatch);
+  if(!shown.length){
+    $('season').innerHTML = '<div class="empty"><p style="margin:0 0 10px">No shows match this filter.</p><button class="btn small ghost" type="button" data-filter="all">Show all ' + S.shows.length + ' shows</button></div>';
+  } else {
+    var cl = FS.clusters(shown), h = '', lastM = '';
+    var tightOf = {};
+    FS.issues(S.shows, {minGap:S.minGap, today:TODAY}).forEach(function(x){ if(x.type === 'close') tightOf[x.b.id] = 'Only ' + days(Math.max(0, x.gap)) + ' after ' + nm(x.a); });
+    cl.forEach(function(group){
+      var m = group[0].start.slice(0, 7);
+      if(m !== lastM){ h += '<div class="month">' + MN[+m.slice(5, 7) - 1] + ' ' + m.slice(0, 4) + '</div>'; lastM = m; }
+      var act = group.filter(function(s){ return FS.live(s, TODAY); }), clash = act.length > 1, tight = '';
+      if(!clash) group.forEach(function(s){ if(tightOf[s.id]) tight = tightOf[s.id]; });
+      h += '<div class="cluster' + (clash ? ' clash' : tight ? ' tight' : '') + '">' + (clash ? '<span class="tag">Same days · ' + act.length + ' shows</span>' : tight ? '<span class="tag">' + tight + '</span>' : '') + group.map(showHTML).join('') + '</div>';
+    });
+    var nod = shown.filter(function(s){ return !FS.valid(s.start); });
+    if(nod.length) h += '<div class="month">No dates yet</div>' + nod.map(showHTML).join('');
+    $('season').innerHTML = h;
+  }
+  exp.classList.remove('hide');
+  var tag = isPro() ? '' : ' (Pro)';
+  exp.innerHTML = '<span style="font-size:14px;font-weight:700">Export:</span>' +
+    '<button type="button" class="btn small ghost" data-exp="ics">Calendar .ics' + tag + '</button>' +
+    '<button type="button" class="btn small ghost" data-exp="csv">CSV' + tag + '</button>' +
+    '<button type="button" class="btn small ghost" data-exp="print">Print' + tag + '</button>';
 }
 function renderTodo(){
   var t = FS.todo(S.shows, TODAY, 30);
   if(!t.length){ $('todo').innerHTML = '<li style="grid-template-columns:1fr">Nothing due in the next 30 days.</li>'; return; }
   $('todo').innerHTML = t.slice(0, 12).map(function(x){
-    return '<li class="' + (x.late ? 'late' : '') + '"><div class="dt">' + short(x.date) + (x.date.slice(0, 4) !== TODAY.slice(0, 4) ? ' ' + x.date.slice(0, 4) : '') + '<small>' + rel(x.days) + '</small></div><div><div class="what">' + esc(x.label) + (x.kind === 'pay' && x.show.booth ? ' ' + usd(x.show.booth) : '') + '</div><div>' + nm(x.show) + '</div></div></li>';
+    var payTxt = '';
+    if(x.kind === 'pay'){
+      if(x.label === 'Pay balance') payTxt = ' ' + usd(FS.num(x.show.booth) - FS.num(x.show.deposit));
+      else if(FS.num(x.show.deposit) > 0 && FS.num(x.show.deposit) < FS.num(x.show.booth)) payTxt = ' ' + usd(x.show.deposit) + ' deposit';
+      else if(x.show.booth) payTxt = ' ' + usd(x.show.booth);
+    }
+    return '<li class="' + (x.late ? 'late' : '') + '" data-edit="' + x.show.id + '" role="button" tabindex="0" aria-label="Edit ' + nm(x.show) + '"><div class="dt">' + short(x.date) + (x.date.slice(0, 4) !== TODAY.slice(0, 4) ? ' ' + x.date.slice(0, 4) : '') + '<small>' + rel(x.days) + '</small></div><div><div class="what">' + esc(x.label) + payTxt + '</div><div>' + nm(x.show) + '</div></div></li>';
   }).join('') + (t.length > 12 ? '<li style="grid-template-columns:1fr">+ ' + (t.length - 12) + ' more</li>' : '');
 }
 function renderMoney(){
@@ -1145,21 +1196,23 @@ function unlock(){
   if(!v){ msg.innerHTML = '<span class="err">Type the email you paid with, or your gift code.</span>'; return; }
   if(v.indexOf('@') < 0){
     if(!window.crypto || !crypto.subtle){ msg.innerHTML = '<span class="err">This browser can\'t check codes. Try another browser.</span>'; return; }
+    unlocking = true; $('btnUnlock').disabled = true; msg.textContent = 'Checking code…';
     sha256hex(v.toUpperCase().replace(/[^A-Z0-9]/g, '')).then(function(hx){ return giftAsk(hx).then(function(){ return hx; }); }).then(function(hx){   // letters only + digits: a missing dash or a trailing period still works (r2)
+      unlocking = false; $('btnUnlock').disabled = false;
       if(GIFT.indexOf(hx) >= 0){ PRO = {gift: hx.slice(0, 12)}; lsSet(PROKEY, PRO); track('pro-gift'); track('gift-' + hx.slice(0, 8)); msg.textContent = ''; renderAll(); say('Pro unlocked. Enjoy!'); }
       else { track('code-miss'); msg.innerHTML = '<span class="err">That code didn\'t match. Check the letter, or use the email you paid with.</span>'; }
-    }, function(){ msg.innerHTML = '<span class="err">Couldn\'t check that code right now. It may be fine: wait a few minutes and try again.</span>'; });
+    }, function(){ unlocking = false; $('btnUnlock').disabled = false; msg.innerHTML = '<span class="err">Couldn\'t check that code right now. It may be fine: wait a few minutes and try again.</span>'; });
     return;
   }
-  unlocking = true; msg.textContent = 'Checking…';
+  unlocking = true; $('btnUnlock').disabled = true; msg.textContent = 'Checking…';
   fetch(VERIFY_URL, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({app:APP_KEY, email:v})})
     .then(function(r){ if(!r.ok) throw new Error('http ' + r.status); return r.json(); })
     .then(function(j){
-      unlocking = false;
+      unlocking = false; $('btnUnlock').disabled = false;
       if(j && j.ok && j.valid){ PRO = {email:v.toLowerCase(), checked:Date.now()}; lsSet(PROKEY, PRO); track('pro-unlocked'); msg.textContent = ''; renderAll(); say('Pro unlocked. Thank you!'); }
       else if(j && j.ok){ track('pro-notfound'); msg.innerHTML = '<span class="err">No purchase found for that email. Use the email you typed at checkout. Just paid? Wait a minute and try again.</span>'; }
       else throw new Error('bad reply');
-    }).catch(function(){ unlocking = false; msg.innerHTML = '<span class="err">Couldn\'t reach the checker right now. Check your connection, or wait a few minutes and try again.</span>'; });
+    }).catch(function(){ unlocking = false; $('btnUnlock').disabled = false; msg.innerHTML = '<span class="err">Couldn\'t reach the checker right now. Check your connection, or wait a few minutes and try again.</span>'; });
 }
 
 /* ---------- files ---------- */
@@ -1170,7 +1223,7 @@ function download(name, text, type){
 }
 function stampNow(){ return new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z'); }
 $('btnIcs').addEventListener('click', function(){ if(!isPro()) return proGate('The calendar file'); track('ics-export'); uExport(false); download('show-season.ics', FS.ics(mine().length ? mine() : S.shows, stampNow()), 'text/calendar'); say('Open the file to add the dates. Imported an older one? Delete those events first.'); });
-$('btnCsv').addEventListener('click', function(){ if(!isPro()) return proGate('Spreadsheet export'); track('csv-export'); uExport(false); download('show-season.csv', '﻿' + FS.csv(S.shows), 'text/csv'); });
+$('btnCsv').addEventListener('click', function(){ if(!isPro()) return proGate('Spreadsheet export'); track('csv-export'); uExport(false); download('show-season.csv', '\ufeff' + FS.csv(mine().length ? mine() : S.shows), 'text/csv;charset=utf-8'); });
 function copyText(text, okMsg){
   function fallback(){ var ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try{ document.execCommand('copy'); say(okMsg); }catch(e){ say('Copy failed. The link is ' + text); } document.body.removeChild(ta); }
   try{ if(navigator.clipboard && window.isSecureContext){ navigator.clipboard.writeText(text).then(function(){ say(okMsg); }, fallback); } else fallback(); }catch(e){ fallback(); }
@@ -1185,7 +1238,7 @@ $('fileIn').addEventListener('change', function(){
     var st = null; try{ st = clean(JSON.parse(rd.result)); }catch(e){}
     if(!st){ say('That file isn\'t a Show Season backup.'); return; }
     st.shows.forEach(function(s){ s.ex = false; }); st.example = false;
-    if(!isPro() && st.shows.filter(function(s){ return !s.ex && FS.active(s); }).length > FREE_SHOWS){ proGate('A backup with more than ' + FREE_SHOWS + ' shows'); return; }
+    if(!isPro() && st.shows.filter(function(s){ return !s.ex && FS.live(s, TODAY); }).length > FREE_SHOWS){ proGate('A backup with more than ' + FREE_SHOWS + ' shows'); return; }
     if(mine().length && !confirm('Replace the ' + mine().length + ' shows here with the ' + st.shows.length + ' in the backup?')) return;
     var dropped = st.dropped; delete st.dropped;
     S = st; save(); track('restore'); renderAll(); uSaved(); say(dropped ? 'Loaded ' + S.shows.length + ' of ' + (S.shows.length + dropped) + ' shows.' : 'Backup loaded.');
@@ -1197,6 +1250,16 @@ $('fileIn').addEventListener('change', function(){
 ['btnAdd','btnAdd2','btnAdd0'].forEach(function(id){ $(id).addEventListener('click', function(){ openEd(null); }); });
 $('btnStart').addEventListener('click', function(){ clearExample(); track('example-cleared'); renderAll(); openEd(null); });
 document.addEventListener('click', function(e){
+  var f = e.target.closest ? e.target.closest('[data-filter],[data-sample],[data-exp]') : null;
+  if(f){
+    if(f.hasAttribute('data-filter')){ FILTER = f.getAttribute('data-filter'); renderSeason(); return; }
+    if(f.hasAttribute('data-sample')){ S = example(); FILTER = 'all'; save(); renderAll(); say('Loaded the example season.'); return; }
+    var ex = f.getAttribute('data-exp');
+    if(ex === 'ics') $('btnIcs').click();
+    else if(ex === 'csv') $('btnCsv').click();
+    else if(ex === 'print') $('btnPrint').click();
+    return;
+  }
   var k = e.target.closest ? e.target.closest('[data-ack],[data-keep]') : null;
   if(k){
     if(k.hasAttribute('data-ack')){ S.ack = S.ack || {}; S.ack[k.getAttribute('data-ack')] = 1; track('call-ack'); }
@@ -1207,7 +1270,7 @@ document.addEventListener('click', function(e){
   if(t.hasAttribute('data-add')) openEd(null); else openEd(t.getAttribute('data-edit'));
 });
 document.addEventListener('keydown', function(e){
-  if((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('show')){ e.preventDefault(); openEd(e.target.getAttribute('data-edit')); }
+  if((e.key === 'Enter' || e.key === ' ') && e.target.tagName !== 'BUTTON' && e.target.hasAttribute && e.target.hasAttribute('data-edit')){ e.preventDefault(); openEd(e.target.getAttribute('data-edit')); }
 });
 $('edForm').addEventListener('submit', saveEd);
 $('btnCancel').addEventListener('click', closeEd);
