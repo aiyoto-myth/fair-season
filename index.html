@@ -507,7 +507,7 @@ function fold(line){
   out.push(cur);
   return out.join('\r\n');
 }
-function ics(shows, stamp){
+function ics(shows, stamp, todayOpt){
   var L = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//samsbench//Show Season//EN','CALSCALE:GREGORIAN','X-WR-CALNAME:Show season'];
   var st = (stamp || '20260101T000000Z');
   function ev(uid, date, end, title, desc, opt){
@@ -519,7 +519,7 @@ function ics(shows, stamp){
     if(opt.alarm) L.push('BEGIN:VALARM', 'ACTION:DISPLAY', fold('DESCRIPTION:' + icsEsc(title)), 'TRIGGER:-P' + opt.alarm + 'D', 'END:VALARM');
     L.push('END:VEVENT');
   }
-  var today = fromMs(Date.now());
+  var today = valid(todayOpt) ? todayOpt : fromMs(Date.now());
   shows.forEach(function(s){
     if(!live(s, today)) return;
     var n = String(s.name || '').trim() || 'Untitled show', id = String(s.id).replace(/[^A-Za-z0-9]/g, '');
@@ -794,7 +794,7 @@ try{ if(new URLSearchParams(location.search).has('skipgc')) GC_CODE = ''; }catch
 /* self-tests send only "<event>.selftest*" (media-c's ledger subtracts nothing then); ?skipgc sends nothing at all */
 function track(name){
   try{
-    if(!GC_CODE) return;
+    if(!GC_CODE || QUEUE.length >= 200) return;
     if(SELFTEST){ QUEUE.push(name.indexOf('via-') === 0 ? name : name + '.' + SRC); drain(); return; }
     if(SRC && FUNNEL_EV[name]) QUEUE.push(name + '.' + SRC);
     QUEUE.push(name); drain();
@@ -1239,10 +1239,10 @@ function download(name, text, type){
   setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
 }
 function stampNow(){ return new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z'); }
-$('btnIcs').addEventListener('click', function(){ if(!isPro()) return proGate('The calendar file'); track('ics-export'); uExport(false); download('show-season.ics', FS.ics(mine().length ? mine() : S.shows, stampNow()), 'text/calendar'); say('Open the file to add the dates. Imported an older one? Delete those events first.'); });
+$('btnIcs').addEventListener('click', function(){ if(!isPro()) return proGate('The calendar file'); track('ics-export'); uExport(false); download('show-season.ics', FS.ics(mine().length ? mine() : S.shows, stampNow(), TODAY), 'text/calendar'); say('Open the file to add the dates. Imported an older one? Delete those events first.'); });
 $('btnCsv').addEventListener('click', function(){ if(!isPro()) return proGate('Spreadsheet export'); track('csv-export'); uExport(false); download('show-season.csv', '\ufeff' + FS.csv(mine().length ? mine() : S.shows), 'text/csv;charset=utf-8'); });
 function copyText(text, okMsg){
-  function fallback(){ var ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try{ document.execCommand('copy'); say(okMsg); }catch(e){ say('Copy failed. The link is ' + text); } document.body.removeChild(ta); }
+  function fallback(){ var ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); var copied = false; try{ copied = document.execCommand('copy'); }catch(e){} document.body.removeChild(ta); if(copied) say(okMsg); else say('Copy failed. The link is ' + text); }
   try{ if(navigator.clipboard && window.isSecureContext){ navigator.clipboard.writeText(text).then(function(){ say(okMsg); }, fallback); } else fallback(); }catch(e){ fallback(); }
 }
 $('btnShare').addEventListener('click', function(){ copyText(shareLink(), 'Link copied. Paste it into a message or email.'); track('share-copy'); uExport(true); });
@@ -1250,7 +1250,9 @@ $('btnPrint').addEventListener('click', function(){ if(!isPro()) return proGate(
 $('btnBackup').addEventListener('click', function(){ track('backup'); uExport(false); download('show-season-backup-' + TODAY + '.json', JSON.stringify(S, null, 1), 'application/json'); });
 $('fileIn').addEventListener('change', function(){
   var f = this.files && this.files[0]; if(!f) return;
+  if(f.size > 5 * 1024 * 1024){ say('That file is too large to be a Show Season backup.'); this.value = ''; return; }
   var rd = new FileReader();
+  rd.onerror = function(){ say('Couldn\'t read that file.'); };
   rd.onload = function(){
     var st = null; try{ st = clean(JSON.parse(rd.result)); }catch(e){}
     if(!st){ say('That file isn\'t a Show Season backup.'); return; }
@@ -1279,7 +1281,7 @@ document.addEventListener('click', function(e){
   }
   var k = e.target.closest ? e.target.closest('[data-ack],[data-keep]') : null;
   if(k){
-    if(k.hasAttribute('data-ack')){ S.ack = S.ack || {}; S.ack[k.getAttribute('data-ack')] = 1; track('call-ack'); }
+    if(k.hasAttribute('data-ack')){ S.ack = S.ack || {}; S.ack[k.getAttribute('data-ack')] = 1; var aks = Object.keys(S.ack); if(aks.length > 300) aks.slice(0, aks.length - 300).forEach(function(key){ delete S.ack[key]; }); track('call-ack'); }
     else { var kp = find(k.getAttribute('data-keep')), ov = find(k.getAttribute('data-over')); if(kp && ov){ kp.rank = 1; ov.rank = 3; track('keep-picked'); } }
     if(!S.example) started(); save(); renderAll(); return;
   }
@@ -1323,10 +1325,10 @@ window.addEventListener('pointerdown', function(){ PRESSED = true; }, true);
 [['click', 0], ['pointerup', 400], ['pointercancel', 400]].forEach(function(x){ window.addEventListener(x[0], function(){ setTimeout(function(){ PRESSED = false; settle(); }, x[1]); }, true); });   // never redraw between press and click
 document.addEventListener('focusout', function(){ setTimeout(settle, 0); });
 
-if(!lsSet('fss.probe', 1)){ SAVE_OK = false; $('noSave').classList.remove('hide'); }
+if(!lsSet('fss.probe', 1)){ SAVE_OK = false; $('noSave').classList.remove('hide'); } else { try{ localStorage.removeItem('fss.probe'); }catch(e){} }
 renderAll();
 recheckPro();
-try{ var seenPro = false; new IntersectionObserver(function(es){ es.forEach(function(x){ if(x.isIntersecting && !seenPro && !isPro()){ seenPro = true; track('pro-view'); } }); }).observe($('proSec')); }catch(e){}
+try{ var seenPro = false, proIO = new IntersectionObserver(function(es){ es.forEach(function(x){ if(x.isIntersecting && !seenPro){ seenPro = true; if(!isPro()) track('pro-view'); proIO.disconnect(); } }); }); proIO.observe($('proSec')); }catch(e){}
 if(GC_CODE){ var gs = document.createElement('script'); gs.async = true; gs.src = '//gc.zgo.at/count.js'; gs.setAttribute('data-goatcounter', 'https://' + GC_CODE + '.goatcounter.com/count'); if(SELFTEST) gs.setAttribute('data-goatcounter-settings', '{"no_onload": true}'); document.head.appendChild(gs); }   // self-test: no pageview, so /fair-season visits stay real
 (function(){
   var q = new URLSearchParams(location.search);
