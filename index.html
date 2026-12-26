@@ -18,7 +18,7 @@
 <style>
 :root{
   --paper:#f3ede1; --card:#fffdf7; --ink:#1b1915; --line:#d8cdb8; --line2:#c4b69c;
-  --red:#b8361f; --redbg:#fbe7e1; --green:#1b6643; --greenbg:#e2f1e7; --amber:#94600b; --amberbg:#fbefd2; --blue:#22496f; --bluebg:#e3ecf5;
+  --red:#b8361f; --redbg:#fbe7e1; --green:#1b6643; --greenbg:#e2f1e7; --amber:#845305; --amberbg:#fbefd2; --blue:#22496f; --bluebg:#e3ecf5;
   --hi:#fff1a8; --r:10px;
   --disp:'Bricolage Grotesque', 'Arial Narrow', system-ui, sans-serif;
   --body:system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
@@ -29,18 +29,23 @@ body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 var(--body)
 a{color:var(--blue)}
 button,input,select,textarea{font:inherit;color:inherit}
 .wrap{max-width:1120px;margin:0 auto;padding:0 16px}
+.skip-link{position:absolute;left:-9999px;top:8px;z-index:100;background:var(--ink);color:#fffdf7;padding:10px 16px;border-radius:999px;font-weight:700;text-decoration:none}
+.skip-link:focus,.skip-link:focus-visible{left:12px;outline:3px solid var(--blue);outline-offset:2px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 header.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0 6px}
 .brand{display:flex;align-items:center;gap:10px;font:800 20px/1 var(--disp);letter-spacing:-.01em;text-decoration:none;color:var(--ink)}
 .brand svg{flex:0 0 auto}
-.top nav a{font-weight:600;text-decoration:none;color:var(--ink);border-bottom:2px solid var(--ink)}
+.top nav a{font-weight:600;text-decoration:none;color:var(--ink);border-bottom:2px solid var(--ink);padding:4px 2px}
 h1{font:800 clamp(30px,5.4vw,56px)/1.02 var(--disp);letter-spacing:-.025em;margin:22px 0 12px;max-width:17ch}
 .lede{font-size:18px;max-width:60ch;margin:0 0 18px}
 h2{font:800 26px/1.1 var(--disp);letter-spacing:-.015em;margin:0 0 10px}
-h3{font:700 18px/1.2 var(--disp);margin:0}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:9px 16px;border-radius:999px;border:2px solid var(--ink);background:var(--ink);color:#fffdf7;font-weight:700;cursor:pointer;text-decoration:none}
+h3,.side-h{font:700 18px/1.2 var(--disp);margin:0;letter-spacing:0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:9px 16px;border-radius:999px;border:2px solid var(--ink);background:var(--ink);color:#fffdf7;font-weight:700;cursor:pointer;text-decoration:none;transition:background-color .15s ease,border-color .15s ease,color .15s ease}
+.btn:hover:not([disabled]){background:#312d25;border-color:#312d25}
 .btn.ghost{background:transparent;color:var(--ink)}
+.btn.ghost:hover:not([disabled]){background:var(--paper);border-color:var(--ink)}
 .btn.small{min-height:36px;padding:5px 12px;font-size:14px}
-.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.show:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.btn:focus-visible,a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible,.show:focus-visible,#fileIn:focus-visible + label{outline:3px solid var(--blue);outline-offset:2px}
 .example{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;background:var(--hi);border:2px solid var(--ink);border-radius:var(--r);padding:10px 14px;margin:0 0 18px;font-weight:600}
 .grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:22px;align-items:start;padding-bottom:30px}
 .side{position:sticky;top:12px;display:flex;flex-direction:column;gap:16px}
@@ -101,13 +106,16 @@ details.more summary{cursor:pointer;font-weight:700;padding:8px 0;min-height:44p
 
 /* side */
 .todo{list-style:none;margin:0;padding:0}
-.todo li{display:grid;grid-template-columns:64px 1fr;gap:8px;padding:8px 4px;border-top:1px solid var(--line);border-radius:6px}
-.todo li[data-edit]{cursor:pointer}
-.todo li[data-edit]:hover{background:var(--paper)}
+.todo li{border-top:1px solid var(--line)}
 .todo li:first-child{border-top:0}
+.todo li.todo-note{padding:8px 4px}
+.todo-btn{display:grid;grid-template-columns:64px 1fr;gap:8px;width:100%;padding:8px 4px;border:0;background:transparent;text-align:left;cursor:pointer;border-radius:6px;min-height:44px;align-items:start}
+.todo-btn > span,.todo-btn .what,.todo-btn .nm{display:block}
+.todo-btn:hover{background:var(--paper)}
 .season-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:8px 0 10px}
 .filters{display:flex;flex-wrap:wrap;gap:6px}
-.filters button{border:1.5px solid var(--line2);background:var(--card);border-radius:999px;padding:4px 11px;font:700 13px/1.3 var(--body);cursor:pointer;min-height:32px}
+.filters button{border:1.5px solid var(--line2);background:var(--card);border-radius:999px;padding:5px 12px;font:700 13px/1.3 var(--body);cursor:pointer;min-height:36px}
+.filters button:hover{border-color:var(--ink)}
 .filters button[aria-pressed=true]{background:var(--ink);color:#fffdf7;border-color:var(--ink)}
 .quota{font:700 13px/1.3 var(--body);padding:4px 10px;border-radius:999px;background:var(--paper);border:1.5px solid var(--line2)}
 .quota.full{background:var(--amberbg);border-color:var(--amber);color:var(--ink)}
@@ -123,7 +131,7 @@ details.more summary{cursor:pointer;font-weight:700;padding:8px 0;min-height:44p
 .money .bad{border-top-color:var(--red)}
 .setting label{font-weight:700;display:block}
 .setting input{width:80px}
-input[type=text],input[type=email],input[type=number],input[type=date],select,textarea{border:1.5px solid var(--line2);border-radius:8px;padding:8px 10px;background:#fff;min-height:42px;max-width:100%}
+input[type=text],input[type=email],input[type=number],input[type=date],select,textarea{border:1.5px solid var(--line2);border-radius:8px;padding:8px 10px;background:#fff;min-height:44px;max-width:100%}
 textarea{width:100%;min-height:96px;resize:vertical}
 
 /* pro */
@@ -131,7 +139,9 @@ textarea{width:100%;min-height:96px;resize:vertical}
 #proSec h2{color:#fffdf7}
 #proSec ul{margin:8px 0 14px;padding-left:20px}
 #proSec .btn{background:var(--hi);color:var(--ink);border-color:var(--hi)}
+#proSec .btn:hover:not([disabled]){background:#ffe875;border-color:#ffe875}
 #proSec .btn.ghost{background:transparent;color:#fffdf7;border-color:#fffdf7}
+#proSec .btn.ghost:hover:not([disabled]){background:rgba(255,253,247,.12)}
 #proSec input{color:var(--ink)}
 #proSec .ok{color:#bff0cf;font-weight:700}
 .err{color:var(--red);font-weight:700}
@@ -160,8 +170,11 @@ dialog::backdrop{background:rgba(27,25,21,.55)}
 
 @media (max-width:900px){
   .grid{grid-template-columns:1fr}
-  main{display:contents}
+  .main-col{display:contents}
   #callsSec{order:1} .side{position:static;order:2} #seasonSec{order:3}
+  .top nav a,.brand{min-height:44px;display:inline-flex;align-items:center}
+  .btn.small{min-height:44px;padding:8px 14px}
+  .filters button{min-height:44px;padding:6px 14px}
 }
 @media (max-width:520px){
   .show{grid-template-columns:64px minmax(0,1fr)}
@@ -184,12 +197,14 @@ dialog::backdrop{background:rgba(27,25,21,.55)}
 </style>
 </head>
 <body>
+<a class="skip-link" href="#main">Skip to main content</a>
 <div class="wrap">
 <header class="top">
   <a class="brand" href="./"><svg width="34" height="30" viewBox="0 0 34 30" aria-hidden="true"><path d="M3 12 17 3l14 9z" fill="#b8361f" stroke="#1b1915" stroke-width="2" stroke-linejoin="round"/><path d="M5 12v15M29 12v15M3 27h28" stroke="#1b1915" stroke-width="2.4" stroke-linecap="round"/><path d="M5 12q3 4 6 0q3 4 6 0q3 4 6 0q3 4 6 0" fill="none" stroke="#1b1915" stroke-width="2"/></svg>Show Season</a>
-  <nav><a href="#proSec">Pro</a></nav>
+  <nav aria-label="Primary"><a href="#proSec">Pro</a></nav>
 </header>
 
+<main id="main" tabindex="-1">
 <h1>See which booth fee is due before the other show answers.</h1>
 <p class="lede">Put every art fair and craft show you're applying to on one page, whether it's on ZAPP, Juried Art Services, CaFÉ or a show's own form. It flags same-weekend clashes, the days you'll have to pay before you know, and what jury fees are costing you. Free, no sign-up, and it stays in this browser.</p>
 
@@ -197,7 +212,7 @@ dialog::backdrop{background:rgba(27,25,21,.55)}
 <div class="example" id="exBar"><span>This is a made-up example season.</span><button class="btn small" id="btnStart">Start my own season</button><button class="btn small ghost" id="btnAdd0">Add my first show</button></div>
 
 <div class="grid">
-<main>
+<div class="main-col">
   <section id="callsSec" aria-live="polite">
     <h2>Calls to make<span class="count" id="callCount">0</span></h2>
     <div id="calls"></div>
@@ -208,17 +223,17 @@ dialog::backdrop{background:rgba(27,25,21,.55)}
     <div id="season"></div>
     <div id="exportBar" class="export-bar hide"></div>
   </section>
-</main>
-<aside class="side">
+</div>
+<div class="side" role="region" aria-label="Deadlines and season costs">
   <button class="btn" id="btnAdd2">+ Add a show</button>
-  <div class="panel"><h3 style="margin-bottom:6px">Next 30 days</h3><ul class="todo" id="todo"></ul></div>
-  <div class="panel"><h3 style="margin-bottom:10px">What this season costs</h3><div class="money" id="money"></div></div>
+  <div class="panel"><h2 class="side-h" style="margin-bottom:6px">Next 30 days</h2><ul class="todo" id="todo"></ul></div>
+  <div class="panel"><h2 class="side-h" style="margin-bottom:10px">What this season costs</h2><div class="money" id="money"></div></div>
   <div class="panel setting">
     <label for="minGap">Free days you need between shows</label>
     <div class="row" style="margin-top:6px"><input type="number" id="minGap" min="0" max="60" step="1" inputmode="numeric"><span>0 means don't check</span></div>
     <p style="margin:8px 0 0;font-size:14px">For making stock, driving home, resting. Shows closer than this get flagged.</p>
   </div>
-</aside>
+</div>
 </div>
 
 <section id="proSec">
@@ -230,13 +245,13 @@ dialog::backdrop{background:rgba(27,25,21,.55)}
     <li>Spreadsheet export (CSV) for your bookkeeper or taxes.</li>
     <li>Print the whole season on paper.</li>
   </ul>
-  <div id="proState"></div>
+  <div id="proState" aria-live="polite"></div>
   <div id="proBuy">
     <div class="row"><a class="btn" id="btnBuy" href="#" target="_blank" rel="noopener noreferrer">Get Pro: first month free</a><span>Then <span class="pp">$5</span> a month. Cancel any time.</span></div>
     <p style="margin:8px 0 12px;font-size:14px">Secure checkout by Whop, a payment company. Card, Apple Pay or PayPal. 30-day refund guarantee.</p>
     <label for="proKey"><b>Got a code from a newsletter, podcast or guild? Type it here. Already have Pro? Enter the email you paid with.</b></label>
     <div class="row" style="margin-top:6px"><input type="text" id="proKey" autocomplete="email" spellcheck="false" placeholder="you@example.com or gift code" style="flex:1 1 220px"><button class="btn ghost" id="btnUnlock">Unlock Pro</button></div>
-    <div id="proMsg" style="margin-top:6px"></div>
+    <div id="proMsg" aria-live="polite" style="margin-top:6px"></div>
   </div>
   <div id="proTools" class="row hide" style="margin-top:4px">
     <button class="btn" id="btnIcs">Add deadlines to my calendar</button>
@@ -249,10 +264,11 @@ dialog::backdrop{background:rgba(27,25,21,.55)}
   <p><b>Know another show artist juggling the same weekends?</b> Send them the page. It works the same for them, and their shows stay in their own browser.</p>
   <button class="btn small ghost" id="btnShare">Copy a link to send them</button>
 </section>
+</main>
 
 <footer>
   <div class="row" style="justify-content:space-between">
-    <div class="row"><button class="btn small ghost" id="btnBackup">Save a backup file</button><label class="btn small ghost" for="fileIn" style="cursor:pointer">Load a backup</label><input type="file" id="fileIn" accept=".json,application/json" class="hide"></div>
+    <div class="row"><button class="btn small ghost" id="btnBackup">Save a backup file</button><input type="file" id="fileIn" accept=".json,application/json" class="sr-only"><label class="btn small ghost" for="fileIn" style="cursor:pointer">Load a backup</label></div>
     <span>Your shows stay in this browser. Nothing is sent anywhere.</span>
   </div>
   <p style="margin:14px 0 0">Show Season is a small tool by Sam. All tools at <a href="https://samsbench.com/">samsbench.com</a>. Dates you paste are read in your browser; check them against the show's page before you pay anything.</p>
@@ -270,7 +286,7 @@ dialog::backdrop{background:rgba(27,25,21,.55)}
     <label for="pasteIn">Fastest: copy the show's page and paste it here</label>
     <p style="margin:2px 0 8px;font-size:14px">On ZAPP, select the "Dates &amp; Deadlines" box (or the whole page) and copy. Works with most show sites too.</p>
     <textarea id="pasteIn" placeholder="Paste the show's dates and fees here"></textarea>
-    <div class="row" style="margin-top:8px"><button type="button" class="btn small" id="btnRead">Fill in the dates</button><span id="pasteMsg"></span></div>
+    <div class="row" style="margin-top:8px"><button type="button" class="btn small" id="btnRead">Fill in the dates</button><span id="pasteMsg" aria-live="polite"></span></div>
   </div>
   <div class="f">
     <div class="full"><label for="fName">Show name</label><input type="text" id="fName" maxlength="90" autocomplete="off"></div>
@@ -290,7 +306,7 @@ dialog::backdrop{background:rgba(27,25,21,.55)}
     <div><label for="fBalance">Balance due by</label><input type="date" id="fBalance"></div>
     <div class="full"><label for="fNotes">Notes</label><input type="text" id="fNotes" maxlength="200" autocomplete="off"></div>
   </div>
-  <p id="edErr" class="err" style="margin:10px 0 0"></p>
+  <p id="edErr" class="err" role="alert" style="margin:10px 0 0"></p>
   <div class="edbtns">
     <button type="button" class="btn ghost small" id="btnDel">Delete</button>
     <span class="row"><button type="button" class="btn ghost" id="btnCancel">Cancel</button><button type="submit" class="btn" id="btnSave">Save show</button></span>
@@ -1069,7 +1085,7 @@ function renderSeason(){
 }
 function renderTodo(){
   var t = FS.todo(S.shows, TODAY, 30);
-  if(!t.length){ $('todo').innerHTML = '<li style="grid-template-columns:1fr">Nothing due in the next 30 days.</li>'; return; }
+  if(!t.length){ $('todo').innerHTML = '<li class="todo-note">Nothing due in the next 30 days.</li>'; return; }
   $('todo').innerHTML = t.slice(0, 12).map(function(x){
     var payTxt = '';
     if(x.kind === 'pay'){
@@ -1077,8 +1093,8 @@ function renderTodo(){
       else if(FS.num(x.show.deposit) > 0 && FS.num(x.show.deposit) < FS.num(x.show.booth)) payTxt = ' ' + usd(x.show.deposit) + ' deposit';
       else if(x.show.booth) payTxt = ' ' + usd(x.show.booth);
     }
-    return '<li class="' + (x.late ? 'late' : '') + '" data-edit="' + x.show.id + '" role="button" tabindex="0" aria-label="Edit ' + nm(x.show) + '"><div class="dt">' + short(x.date) + (x.date.slice(0, 4) !== TODAY.slice(0, 4) ? ' ' + x.date.slice(0, 4) : '') + '<small>' + rel(x.days) + '</small></div><div><div class="what">' + esc(x.label) + payTxt + '</div><div>' + nm(x.show) + '</div></div></li>';
-  }).join('') + (t.length > 12 ? '<li style="grid-template-columns:1fr">+ ' + (t.length - 12) + ' more</li>' : '');
+    return '<li class="' + (x.late ? 'late' : '') + '"><button type="button" class="todo-btn" data-edit="' + x.show.id + '" aria-label="Edit ' + nm(x.show) + '"><span class="dt">' + short(x.date) + (x.date.slice(0, 4) !== TODAY.slice(0, 4) ? ' ' + x.date.slice(0, 4) : '') + '<small>' + rel(x.days) + '</small></span><span><span class="what">' + esc(x.label) + payTxt + '</span><span class="nm">' + nm(x.show) + '</span></span></button></li>';
+  }).join('') + (t.length > 12 ? '<li class="todo-note">+ ' + (t.length - 12) + ' more</li>' : '');
 }
 function renderMoney(){
   var m = FS.money(S.shows, TODAY);
